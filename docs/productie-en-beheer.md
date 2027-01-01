@@ -2,7 +2,7 @@
 
 ## Status en doelomgeving
 
-Doel: `https://wbso.smartwheels.nl` op de bestaande Leaseweb-VPS. Op 1 januari 2027 zijn DNS, Caddy-route, HTTPS, PostgreSQL-database en een eigen WBSO-service op loopback ingericht. ClamAV is geïnstalleerd en een schoon bestand en EICAR zijn onder het WBSO-serviceaccount getest. De dagelijkse back-upplanning, retentie en statuskoppeling met het beheeroverzicht zijn ingericht. Het eerste beheeraccount is aangemaakt zonder bruikbaar wachtwoord; de beheerder moet zelf een wachtwoord en authenticator instellen. Er zijn nog geen medewerkersaccounts. Controleer de actuele serverstatus opnieuw bij ingebruikname.
+Doel: `https://wbso.smartwheels.nl` op de bestaande Leaseweb-VPS. Op 1 januari 2027 zijn DNS, Caddy-route, HTTPS, PostgreSQL-database en een eigen WBSO-service op loopback ingericht. ClamAV is geïnstalleerd en een schoon bestand en EICAR zijn onder het WBSO-serviceaccount getest. De dagelijkse back-upplanning, retentie en statuskoppeling met het beheeroverzicht zijn ingericht. Het eerste beheeraccount `admin` is door de beheerder van een wachtwoord en authenticator voorzien en heeft zich succesvol aangemeld. Er zijn nog geen medewerkersaccounts ingericht. Controleer de actuele serverstatus opnieuw bij ingebruikname.
 
 Het voorgestelde Caddy-blok is syntactisch gevalideerd met de Caddy-versie op de VPS. Een blok apart valideren bewijst niet dat het samen met de bestaande configuratie geldig is of dat certificaatuitgifte en routing werken. WBSO mag bestaande routes/services niet verstoren. `8015` was niet in de gecontroleerde luisterlijst; controleer dit opnieuw voordat je het gebruikt.
 
@@ -12,11 +12,11 @@ Productie vereist PostgreSQL, een eigen geheime Django-sleutel, een expliciete h
 
 De app vertrouwt op `X-Forwarded-Proto` en `X-Real-IP` die Caddy bij de proxyverbinding overschrijft. De gunicorn-poort moet uitsluitend op `127.0.0.1` luisteren en mag niet via firewall of andere proxy's direct bereikbaar zijn. Als de proxy of de vertrouwde keten wijzigt, moeten deze aannames opnieuw worden beoordeeld. Rate limiting blokkeert na vijf foutieve wachtwoorden tijdelijk op IP en/of gebruikersnaam; dit kan ook gebruikers blokkeren bij een gedeeld adres of gerichte aanval. Beheer kan blokkades gecontroleerd herstellen met `manage.py axes_reset_username GEBRUIKER`.
 
-Uploads worden na extensie- en groottecontrole door `clamdscan` gecontroleerd. Productie weigert uploads als die scanner malware meldt, ontbreekt, uitvalt of te laat antwoordt. Op de VPS zijn `clamav-daemon` en `clamav-freshclam` actief en zijn socketrechten, scanlimieten en meldingen voor overschrijding ingericht. Een schoon bestand en EICAR zijn onder het serviceaccount en via de daadwerkelijke productie-uploadvalidator getest. Test EICAR ook via de complete HTTP-uploadroute vóór ingebruikname; een nep- of mockscanner geldt niet als acceptatie. Antivirus is geen garantie tegen alle schadelijke bestanden; downloads zijn daarom als attachment en `application/octet-stream` ingericht.
+Uploads worden na extensie- en groottecontrole door `clamdscan` gecontroleerd. Productie weigert uploads als die scanner malware meldt, ontbreekt, uitvalt of te laat antwoordt. Op de VPS zijn `clamav-daemon` en `clamav-freshclam` actief en zijn socketrechten, scanlimieten en meldingen voor overschrijding ingericht. Een schoon bestand en EICAR zijn onder het serviceaccount en via de daadwerkelijke productie-uploadvalidator getest. De complete HTTP-uploadroute is met schone testdata en EICAR getest in een aparte tijdelijke VPS-database met de echte scanner; een nep- of mockscanner geldt niet als acceptatie. Antivirus is geen garantie tegen alle schadelijke bestanden; downloads zijn daarom als attachment en `application/octet-stream` ingericht.
 
 Gebruikers met relevante rechten kunnen gegevens exporteren. Houd de applicatieserver, back-ups en exports vertrouwelijk; schakel geen openbare directorylisting of statische route voor `/srv/wbso/private` in. Stel bewaarbeleid en verwijderprocedures vast met de organisatie. Documenten en registratiehistorie zijn via de app niet te verwijderen; een herstel- of correctieprocedure met logging en passende bewaartermijn blijft nodig.
 
-## Inrichting op de VPS: nog uit te voeren
+## Inrichting en herstel van de VPS
 
 1. Controleer DNS A/AAAA en certificaatbereikbaarheid: `wbso.smartwheels.nl` moet naar de juiste VPS verwijzen. Onjuiste AAAA-records eerst oplossen. Controleer actuele Caddy- en PostgreSQL-status, ruimte, poorten en bestaande routes.
 2. Richt een aparte systeemgebruiker `wbso`, database/rol `wbso`, virtualenv, service, privébestandsmap en statische map in. Geef database- en bestandstoegang alleen aan de eigen service en beheer. Gebruik voor productie geen SQLite. Gebruik een afgeschermde omgevingsfile `/etc/wbso/wbso.env` met eigenaar en leesrechten afgestemd op systemd; genereer een unieke sleutel en databasewachtwoord. Maak nooit echte secrets, gegevens, `.env`, logs, exports of back-ups onderdeel van Git.
@@ -41,12 +41,28 @@ Het voorbeeld `deploy/mobiportal-status-wbso.conf` voegt via `ExecStartPost` een
 
 ## Eerste beheerder aanmelden
 
-Het bestaande account `admin` is aangemaakt zonder bruikbaar wachtwoord. De beheerder initialiseert dit zelf in een beveiligde interactieve terminal op de beheer-Mac:
+De initiële inrichting van `admin` is op 1 januari 2027 uitgevoerd. Voor een nieuw, nog niet ingericht beheeraccount kan de beheerder dit zelf doen in een beveiligde interactieve terminal op de beheer-Mac:
 
 ```sh
-ssh -t -i ~/.ssh/leaseweb_vps3 pedro@100.103.96.85 'sudo -n /srv/wbso/app/scripts/initialiseer-beheerder.sh admin'
+ssh -t -i ~/.ssh/leaseweb_vps3 pedro@100.103.96.85 'sudo -n /srv/wbso/app/scripts/initialiseer-beheerder.sh GEBRUIKERSNAAM'
 ```
 
 De beheerder kiest zelf het wachtwoord en koppelt daarna zijn eigen authenticator met de eenmalig getoonde sleutel en een actuele code. Deel deze sleutel, het wachtwoord of codes niet. Het script weigert een bestaand bevestigd OTP-apparaat te vervangen; als OTP-inrichting wordt afgebroken kan het opnieuw worden gestart om die stap te voltooien. Meld vervolgens via HTTPS aan en verifieer de rollen en daadwerkelijke gebruikersstroom.
 
 De publieke statische route is op 1 januari 2027 na een eerste HTTP 404 gecorrigeerd naar Caddy `handle_path /static/*`; login-CSS en OTP-CSS gaven daarna HTTP 200. De andere gecontroleerde websites bleven bereikbaar. De WBSO-monitor controleert de publieke HTTPS-aanmeldpagina en statische CSS, inclusief certificaatcontrole.
+
+## Acceptatie op 1 januari 2027
+
+- De publieke WBSO-login en de CSS gaven HTTP 200 met een geldig certificaat; HTTP verwijst door naar HTTPS. De WBSO-gunicorn luistert uitsluitend op `127.0.0.1:8015`. De bestaande websites gaven na de Caddy-wijziging dezelfde HTTP-status als daarvoor.
+- De beheerder rondde wachtwoord en authenticator af en meldde zich daadwerkelijk aan. Er zijn nog geen echte medewerkersaccounts of projectgegevens ingericht.
+- Met een tijdelijke afzonderlijke PostgreSQL-database en een aparte lokale gunicorn op de VPS zijn met testaccounts via HTTP gecontroleerd: OTP-aanmelding, uren en projectrechten, een schone documentupload, EICAR-weigering door de echte scanner, afgeschermde download, wijzigingshistorie en ZIP-projectdossier. De tijdelijke database, service en testbestanden zijn daarna verwijderd. De publieke HTTPS-route en de echte beheerlogin zijn afzonderlijk gecontroleerd.
+- Een versleutelde STACK-kopie van de toen lege productiedatabase is met de bestaande herstelsleutel ontsleuteld en in een afzonderlijke database teruggezet. Een aparte test met een document bevestigde herstel van database, documentinhoud en hash. Na de ingebruikname van `admin` is opnieuw een versleutelde set gemaakt en volledig teruggelezen; die nieuwere set is niet afzonderlijk ontsleuteld. Plan periodieke herstelproeven met actuele gegevens.
+- De werkelijke portaltemplate is met actuele status en gesimuleerde scanner- en back-upstoringen gerenderd. WBSO-status staat onder serverdiensten; waarschuwingen verschijnen met het voorvoegsel `WBSO:` bij de bestaande platformkaart. Dit is geen e-mail- of pushmelding.
+
+## Accounts en dagelijks beheer
+
+Maak per medewerker een afzonderlijk account met actieve staff-status en groep **WBSO medewerker**; voor administratie gebruik **WBSO administrateur**. Alleen een superuser beheert accounts en OTP-apparaten. Koppel iedere authenticator persoonlijk via `python manage.py wbso_otp GEBRUIKERSNAAM` onder serviceaccount `wbso` met de productieomgeving geladen. Medewerkers veranderen hun eigen wachtwoord na eerste aanmelding. Wijs hen bij het project toe. De praktische werkwijze staat in de [gebruiksaanwijzing](gebruiksaanwijzing.md).
+
+Controleer dagelijks of het VPS-beheeroverzicht actueel is en of WBSO-app, bestandscontrole en back-up actief zijn. De offsite-timer draait dagelijks om 03:10 Nederlandse tijd; `wbso-offsite-backup.service` start eerst de lokale backup. Definities worden door freshclam bijgewerkt. Inspecteer bij waarschuwingen de service- en journalstatus; verstuur geen ruwe logs met persoonsgegevens of geheimen. Beoordeel regelmatig security-updates voor OS, Python-pakketten, Caddy en ClamAV; test een nieuwe release eerst afgeschermd.
+
+Maak vóór een update een succesvolle WBSO-database- en documentenbackup en controleer de externe teruglezing. Zet alleen de gecontroleerde commit op de VPS, controleer migraties, herstart uitsluitend de WBSO-service waar nodig en controleer login, documenten en de bestaande websites. Herlaad Caddy alleen bij wijzigingen in zijn configuratie, na backup en validatie van de volledige configuratie.

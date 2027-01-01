@@ -2,7 +2,7 @@
 
 Een Django-app voor verklaringen, projecten, S&O-uren, projectvoortgang, bewijslinks, documenten en werkelijke kosten. Medewerkers melden zich aan met een eigen gebruikersnaam en wachtwoord; in productie is ook een authenticatorcode verplicht. De app ondersteunt de administratie, maar beoordeelt niet zelfstandig of werkzaamheden WBSO-kwalificeren of dat de administratie volledig is.
 
-**Status:** de basis is op de productie-VPS ingericht en het aanmeldscherm is via HTTPS bereikbaar; er zijn nog geen medewerkersaccounts en de app is nog niet vrijgegeven. Back-upplanning, retentie en statuskoppeling met het bestaande VPS-beheeroverzicht zijn ingericht; de eerste beheerder en de operationele acceptatie moeten nog worden afgerond. De lokale database op de mini is geen productiedatabase. Zie [productie en beheer](docs/productie-en-beheer.md).
+**Status:** de app draait op de productie-VPS via HTTPS. Het eerste beheeraccount is met authenticator aangemeld; projectgegevens en medewerkersaccounts moeten door de organisatie worden ingericht. Een afgeschermde VPS-test met een aparte database controleerde de gebruikersstromen en echte bestandscontrole. De lokale database op de mini is geen productiedatabase. Zie de [gebruiksaanwijzing](docs/gebruiksaanwijzing.md) en [productie en beheer](docs/productie-en-beheer.md).
 
 ## Functionaliteit
 
