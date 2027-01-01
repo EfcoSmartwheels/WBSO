@@ -24,8 +24,8 @@ print("otp" if user.has_usable_password() else "password")
 ')
 if [ "$state" = password ]; then
     printf '%s\n' 'Kies nu zelf een wachtwoord voor het beheeraccount.'
-    runuser -u wbso -- /srv/wbso/venv/bin/python manage.py changepassword "$WBSO_BOOTSTRAP_USER"
+    runuser --pty -u wbso -- /srv/wbso/venv/bin/python manage.py changepassword "$WBSO_BOOTSTRAP_USER"
 fi
 printf '%s\n' 'Koppel nu een authenticator-app. De sleutel is vertrouwelijk.'
-runuser -u wbso -- /srv/wbso/venv/bin/python manage.py wbso_otp "$WBSO_BOOTSTRAP_USER"
+runuser --pty -u wbso -- /srv/wbso/venv/bin/python manage.py wbso_otp "$WBSO_BOOTSTRAP_USER"
 printf '%s\n' 'Klaar. Log daarna in op https://wbso.smartwheels.nl/ met een nieuwe authenticatorcode.'
