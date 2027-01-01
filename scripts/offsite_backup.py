@@ -6,6 +6,7 @@ De bestaande vps-production-verzameling wordt niet gewijzigd.
 """
 import base64
 import hashlib
+import fcntl
 import http.client
 import json
 import os
@@ -14,9 +15,10 @@ import ssl
 import subprocess
 import tarfile
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
+import xml.etree.ElementTree as ET
 
 CONFIG = Path('/etc/vervoerplatform-backup/stack.json')
 CERTIFICATE = Path('/etc/vervoerplatform-backup/recovery-cert.pem')
@@ -67,12 +69,13 @@ class Dav:
         self.auth = 'Basic ' + base64.b64encode((config['username'] + ':' + config['password']).encode()).decode()
         self.context = ssl.create_default_context()
 
-    def call(self, method, suffix='', path=None, data=None):
+    def call(self, method, suffix='', path=None, data=None, small=False):
         if not re.fullmatch(r'[A-Za-z0-9._/-]*', suffix) or '..' in suffix:
             raise RuntimeError('Ongeldig extern back-uppad')
         conn = http.client.HTTPSConnection(self.host, timeout=180, context=self.context)
         try:
             headers = {'Authorization': self.auth}
+            if method == 'PROPFIND': headers['Depth'] = '1'
             if path is not None:
                 headers['Content-Length'] = str(path.stat().st_size)
                 conn.putrequest(method, self.base + suffix)
@@ -86,6 +89,10 @@ class Dav:
             response = conn.getresponse()
             if not (200 <= response.status < 300 or (method == 'MKCOL' and response.status == 405)):
                 raise RuntimeError(f'STACK-verzoek mislukt: HTTP {response.status}')
+            if small:
+                payload = response.read(1024 * 1024 + 1)
+                if len(payload) > 1024 * 1024: raise RuntimeError('Onverwacht groot STACK-antwoord')
+                return payload
             if method == 'GET':
                 sha = hashlib.sha256()
                 size = 0
@@ -97,6 +104,76 @@ class Dav:
         finally:
             conn.close()
 
+
+
+STAMP = re.compile(r'\d{8}T\d{6}Z-[a-f0-9]{8}')
+
+def retention_keep(stamps, now):
+    daily, monthly = {}, {}
+    month_index = now.year * 12 + now.month
+    for stamp in sorted(stamps):
+        if not STAMP.fullmatch(stamp):
+            raise ValueError('Ongeldige setnaam')
+        day = datetime.strptime(stamp[:16], '%Y%m%dT%H%M%SZ').date()
+        if day > now.date():
+            raise ValueError('Toekomstige back-up; geen opruiming')
+        if day >= now.date() - timedelta(days=29):
+            daily[day] = stamp
+        if month_index - (day.year * 12 + day.month) < 12:
+            monthly[(day.year, day.month)] = stamp
+    return set(daily.values()) | set(monthly.values()) | ({max(stamps)} if stamps else set())
+
+def dav_children(payload, parent_path, hostname):
+    parent_path = unquote(parent_path).rstrip('/') + '/'
+    result = {}
+    for response in ET.fromstring(payload).findall('{DAV:}response'):
+        parsed = urlsplit(response.findtext('{DAV:}href', ''))
+        if parsed.netloc and parsed.hostname != hostname:
+            raise ValueError('Onverwachte WebDAV-host')
+        path = unquote(parsed.path)
+        if path.rstrip('/') == parent_path.rstrip('/'):
+            continue
+        if not path.startswith(parent_path):
+            raise ValueError('Onverwacht WebDAV-pad')
+        name = path[len(parent_path):].rstrip('/')
+        if not name or '/' in name or name in {'.','..'} or name in result:
+            raise ValueError('Ongeldig WebDAV-object')
+        good = [p for p in response.findall('{DAV:}propstat') if ' 200 ' in p.findtext('{DAV:}status', '')]
+        if len(good) != 1:
+            raise ValueError('Onbruikbare WebDAV-eigenschappen')
+        result[name] = good[0].find('.//{DAV:}collection') is not None
+    return result
+
+def cleanup_remote(dav, current, now):
+    folders = dav_children(dav.call('PROPFIND', small=True), dav.base, dav.host)
+    completed = set()
+    for name, is_dir in folders.items():
+        if not is_dir or not STAMP.fullmatch(name):
+            continue
+        members = dav_children(dav.call('PROPFIND', name+'/', small=True), dav.base+name+'/', dav.host)
+        if members != {'manifest.json':False, 'recovery.cms':False}:
+            continue
+        try:
+            info = json.loads(dav.call('GET', name+'/manifest.json', small=True))
+            created = datetime.fromisoformat(info['created_utc'])
+            valid = (info['scope']=='wbso-v1' and info['file']=='recovery.cms'
+                     and type(info['bytes']) is int and info['bytes'] > 0
+                     and re.fullmatch(r'[a-f0-9]{64}',info['sha256'])
+                     and created.tzinfo is not None and created.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%SZ') == name[:16])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if valid:
+            completed.add(name)
+    if current not in completed:
+        raise ValueError('Huidige gecontroleerde set ontbreekt; geen opruiming')
+    keep = retention_keep(completed, now) | {current}
+    for name in sorted(completed - keep):
+        dav.call('DELETE', name+'/recovery.cms')
+        dav.call('DELETE', name+'/manifest.json')
+        if dav_children(dav.call('PROPFIND',name+'/',small=True), dav.base+name+'/', dav.host):
+            raise ValueError('Back-upmap veranderde tijdens opruimen')
+        dav.call('DELETE', name+'/')
+    return len(keep)
 
 def main():
     os.umask(0o077)
@@ -110,6 +187,8 @@ def main():
     SPOOL.mkdir(mode=0o700, parents=True, exist_ok=True)
     if SPOOL.is_symlink() or SPOOL.stat().st_uid != 0 or SPOOL.stat().st_mode & 0o077:
         raise RuntimeError('Ongeldige rechten op de tijdelijke back-upmap')
+    lock = (SPOOL / 'backup.lock').open('w')
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     with tempfile.TemporaryDirectory(prefix='.wbso-offsite-', dir=SPOOL) as temp:
         temp = Path(temp)
         archive = temp / 'recovery.tar.gz'
@@ -131,7 +210,9 @@ def main():
         dav.call('PUT', stamp + '/manifest.json', data=manifest)
         if dav.call('GET', stamp + '/manifest.json') != (len(manifest), hashlib.sha256(manifest).hexdigest()):
             raise RuntimeError('Teruggelezen manifest wijkt af')
-    print('WBSO versleuteld extern opgeslagen en teruggelezen:', stamp)
+    print('WBSO versleuteld extern opgeslagen en teruggelezen:', stamp, flush=True)
+    retained = cleanup_remote(dav, stamp, now)
+    print('WBSO-retentie gecontroleerd; herstelpunten behouden:', retained)
 
 
 if __name__ == '__main__':

@@ -31,6 +31,9 @@ class UrenToegangTest(TestCase):
         self.assertContains(r, 'Eigen')
         self.assertNotContains(r, 'Privé ander')
 
+    def test_root_verwijst_naar_admin(self):
+        self.assertRedirects(self.client.get('/'), '/admin/')
+
     def test_startscherm_toont_rapportlinks(self):
         r = self.client.get(reverse('admin:index'))
         self.assertContains(r, 'Urenrapport per verklaring')
