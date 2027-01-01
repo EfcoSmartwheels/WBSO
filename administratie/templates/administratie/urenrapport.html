@@ -1,0 +1,9 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}
+<p>Gerealiseerde minuten per verklaring, project en medewerker. De rapportage volgt de toegangsrechten van je account.</p>
+<form method="get">{{ form.as_p }}<button type="submit">Toepassen</button></form>
+<table><thead><tr><th>Verklaring</th><th>Project</th><th>Medewerker</th><th>Minuten</th></tr></thead><tbody>
+{% for rij in groepen %}<tr><td>{{ rij.projectverklaring__verklaring__nummer }}</td><td>{{ rij.projectverklaring__project__naam }}</td><td>{{ rij.medewerker__username }}</td><td>{{ rij.minuten }}</td></tr>{% empty %}<tr><td colspan="4">Geen uren gevonden.</td></tr>{% endfor %}
+</tbody></table><p><strong>Totaal: {{ totaal }} minuten</strong></p>
+<p><a href="{% url 'admin:administratie_uren_changelist' %}">Uren bekijken en CSV exporteren</a></p>
+{% endblock %}
