@@ -89,4 +89,20 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual(backup.cleanup_remote(dav,current,now),1)
         self.assertEqual(dav.deleted,[old+'/recovery.cms',old+'/manifest.json',old+'/'])
 
+class LocalRetentionTests(unittest.TestCase):
+    def test_verwijdert_alleen_oude_complete_herkenbare_sets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            names=('wbso-20261101T120000Z-10','wbso-20270101T120000Z-11','wbso-20261001T120000Z-12')
+            for name in names:
+                (root/name).mkdir()
+                for file in ('database.dump','documenten.tar.gz','SHA256SUMS'):
+                    (root/name/file).write_bytes(b'test')
+            (root/names[2]/'extra').write_text('behouden')
+            current=root/names[1]
+            self.assertEqual(backup.cleanup_local(root,current,datetime(2027,1,1,tzinfo=timezone.utc)),1)
+            self.assertFalse((root/names[0]).exists())
+            self.assertTrue(current.exists())
+            self.assertTrue((root/names[2]).exists())
+
 if __name__ == '__main__': unittest.main()

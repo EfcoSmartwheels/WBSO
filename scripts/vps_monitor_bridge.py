@@ -24,10 +24,14 @@ def systemd(unit, field):
 
 def http_ok():
     try:
-        request = Request('http://127.0.0.1:8015/admin/login/', headers={
-            'Host':'wbso.smartwheels.nl', 'X-Forwarded-Proto':'https', 'X-Real-IP':'127.0.0.1'})
-        with urlopen(request, timeout=5) as response:
-            return response.status == 200
+        # Gebruik de echte HTTPS-route: ook certificaat, Caddy en statische
+        # opmaak tellen mee voor de bruikbaarheid van de aanmeldpagina.
+        for url in ('https://wbso.smartwheels.nl/admin/login/',
+                    'https://wbso.smartwheels.nl/static/admin/css/base.css'):
+            with urlopen(Request(url, method='HEAD'), timeout=5) as response:
+                if response.status != 200:
+                    return False
+        return True
     except Exception:
         return False
 

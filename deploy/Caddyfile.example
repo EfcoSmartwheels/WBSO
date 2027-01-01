@@ -4,7 +4,7 @@ wbso.smartwheels.nl {
     request_body {
         max_size 22MB
     }
-    handle /static/* {
+    handle_path /static/* {
         root * /srv/wbso/static
         file_server
     }

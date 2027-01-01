@@ -175,6 +175,30 @@ def cleanup_remote(dav, current, now):
         dav.call('DELETE', name+'/')
     return len(keep)
 
+
+def cleanup_local(root, current, now):
+    """Behoud lokale sets 30 dagen; raak onbekende/onvolledige sets niet aan."""
+    removed = 0
+    expected = {'database.dump', 'documenten.tar.gz', 'SHA256SUMS'}
+    for directory in root.iterdir():
+        match = re.fullmatch(r'wbso-(\d{8}T\d{6}Z)-\d+', directory.name)
+        if not match or directory == current or directory.is_symlink() or not directory.is_dir():
+            continue
+        try:
+            day = datetime.strptime(match[1], '%Y%m%dT%H%M%SZ').date()
+        except ValueError:
+            continue
+        if day >= now.date() - timedelta(days=29):
+            continue
+        members = list(directory.iterdir())
+        if {p.name for p in members} != expected or any(p.is_symlink() or not p.is_file() for p in members):
+            continue
+        for member in members:
+            member.unlink()
+        directory.rmdir()
+        removed += 1
+    return removed
+
 def main():
     os.umask(0o077)
     if os.geteuid() != 0:
@@ -212,7 +236,9 @@ def main():
             raise RuntimeError('Teruggelezen manifest wijkt af')
     print('WBSO versleuteld extern opgeslagen en teruggelezen:', stamp, flush=True)
     retained = cleanup_remote(dav, stamp, now)
-    print('WBSO-retentie gecontroleerd; herstelpunten behouden:', retained)
+    print('WBSO-retentie gecontroleerd; herstelpunten behouden:', retained, flush=True)
+    removed = cleanup_local(BACKUPS, source, now)
+    print('WBSO-lokale retentie gecontroleerd; sets verwijderd:', removed)
 
 
 if __name__ == '__main__':

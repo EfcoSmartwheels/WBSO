@@ -17,4 +17,4 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/backups/wbso-offsite
+ReadWritePaths=/srv/backups/wbso-offsite /srv/wbso/backups
