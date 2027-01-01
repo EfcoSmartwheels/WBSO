@@ -7,7 +7,7 @@ Een Django-app voor verklaringen, projecten, S&O-uren, projectvoortgang, bewijsl
 ## Functionaliteit
 
 - Verklaringen, projectdeelname en betrokken medewerkers, inclusief aangevraagd/toegekend/afgewezen.
-- Eigen uren per medewerker, project, verklaring en dag; datum moet binnen de verklaring vallen. Uren van anderen zijn alleen zichtbaar met het beheerrecht. Medewerkers kunnen alleen uren boeken op actieve toegewezen projecten.
+- Een persoonlijke urenpagina met invoer in uren en minuten, weekoverzicht en correcties. Eigen uren worden per medewerker, project, verklaring en dag opgeslagen; de datum moet binnen de verklaring vallen. Uren van anderen zijn alleen zichtbaar met het beheerrecht. Medewerkers kunnen alleen uren boeken op actieve toegewezen projecten.
 - Projectgebonden voortgang en links naar GitHub, Mantis en andere bronnen. Gebruikers kunnen bijdragen van hun toegewezen projecten bekijken en hun eigen bijdragen wijzigen.
 - Documenten van maximaal 20 MB: pdf, docx, xlsx, csv, txt, png en jpg. Bestanden staan buiten de webroot en downloaden alleen na rechtencontrole. Een verklaringdocument is voor administrateurs. Documentbestanden kunnen na opslaan niet via de app worden vervangen of verwijderd. Bij productie-uploads moet ClamAV bereikbaar zijn; als de controle faalt wordt de upload geweigerd.
 - Urenrapport met periodefilter, CSV-export, projectdossier (ZIP) voor administrateurs en aandachtspunten voor uren en projectvoortgang. Een dossier bevat projectdocumenten, niet de afzonderlijk aan een verklaring gekoppelde beschikkingen.

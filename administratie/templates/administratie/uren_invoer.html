@@ -1,0 +1,31 @@
+{% extends 'admin/base_site.html' %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'administratie/uren_invoer.css' %}">{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div class="uren-page">
+  <div class="uren-intro"><div><p class="uren-eyebrow">PERSOONLIJKE URENREGISTRATIE</p><h2>Mijn uren</h2><p>Leg per dag vast wat je aan een S&amp;O-project hebt gedaan.</p></div><a href="{% url 'urenrapport' %}">Bekijk urenrapport →</a></div>
+  <div class="uren-layout">
+    <section class="uren-card uren-form-card" aria-labelledby="form-title">
+      <h3 id="form-title">{% if editing %}Registratie aanpassen{% else %}Uren toevoegen{% endif %}</h3>
+      {% if not heeft_projecten %}<p class="uren-notice">Er zijn nog geen actieve projecten aan je toegewezen. Vraag je beheerder om je aan een project en verklaring te koppelen.</p>{% endif %}
+      {% if editing or mag_toevoegen %}
+      <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}">
+        {% if form.non_field_errors %}<div class="uren-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="uren-field">{{ form.datum.label_tag }}{{ form.datum }}{{ form.datum.errors }}</div>
+        <div class="uren-field">{{ form.projectverklaring.label_tag }}{{ form.projectverklaring }}{{ form.projectverklaring.errors }}</div>
+        <fieldset class="uren-time"><legend>Tijdsduur</legend><div class="uren-time-fields"><div>{{ form.uren.label_tag }}{{ form.uren }}{{ form.uren.errors }}</div><div>{{ form.minuten.label_tag }}{{ form.minuten }}{{ form.minuten.errors }}</div></div><small>Bijvoorbeeld 1 uur en 30 minuten.</small></fieldset>
+        <div class="uren-field">{{ form.werkzaamheden.label_tag }}{{ form.werkzaamheden }}{{ form.werkzaamheden.errors }}<small>Schrijf concreet op wat je hebt onderzocht, ontwikkeld of getest.</small></div>
+        <div class="uren-actions"><button class="uren-primary" type="submit">{% if editing %}Wijzigingen opslaan{% else %}Uren opslaan{% endif %}</button>{% if editing %}<a href="{% url 'uren-invoer' %}?week={{ week|date:'Y-m-d' }}">Annuleren</a>{% endif %}</div>
+      </form>
+      {% else %}<p>Je hebt alleen leesrechten voor uren.</p>{% endif %}
+      <p class="uren-hint">Registreer alleen werkelijk uitgevoerde S&amp;O-werkzaamheden, geen ziekte of verlof.</p>
+    </section>
+    <section class="uren-card uren-week-card" aria-labelledby="week-title">
+      <div class="uren-week-heading"><div><p class="uren-eyebrow">WEEKOVERZICHT</p><h3 id="week-title">{{ week|date:'j M' }} – {{ week_eind|date:'j M Y' }}</h3></div><div class="uren-week-total"><span>Totaal deze week</span><strong>{{ totaal }}</strong></div></div>
+      <nav class="uren-week-nav" aria-label="Week kiezen"><a href="?week={{ vorige_week|date:'Y-m-d' }}">← Vorige week</a><a href="{% url 'uren-invoer' %}">Deze week</a><a href="?week={{ volgende_week|date:'Y-m-d' }}">Volgende week →</a></nav>
+      <div class="uren-days">{% for dag in dagen %}<div class="uren-day"><div class="uren-day-title"><strong>{{ dag.datum|date:'l j F' }}</strong><span>{{ dag.totaal }}</span></div>{% for regel in dag.regels %}<div class="uren-entry"><div><strong>{{ regel.projectverklaring.project.naam }}</strong><span class="uren-declaration">{{ regel.projectverklaring.verklaring.nummer }} · {{ regel.duur_weergave }}</span><p>{{ regel.werkzaamheden|linebreaksbr }}</p></div>{% if mag_wijzigen %}<a href="{% url 'uren-invoer-wijzigen' regel.pk %}?week={{ week|date:'Y-m-d' }}" aria-label="Wijzig uren voor {{ regel.projectverklaring.project.naam }} op {{ dag.datum|date:'j F' }}">Wijzigen</a>{% endif %}</div>{% empty %}<p class="uren-empty">Geen uren geregistreerd</p>{% endfor %}</div>{% endfor %}</div>
+    </section>
+  </div>
+</div>
+{% endblock %}

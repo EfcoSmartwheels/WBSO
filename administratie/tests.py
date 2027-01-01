@@ -262,3 +262,88 @@ class UploadScanTest(TestCase):
             scanner.return_value.returncode = 0
             validate_document(upload)
             self.assertEqual(upload.tell(),0)
+
+class PersoonlijkeUrenInvoerTest(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        self.today = timezone.localdate()
+        self.a = User.objects.create_user('medewerker-a', password='een-veilig-testwachtwoord', is_staff=True)
+        self.b = User.objects.create_user('medewerker-b', password='een-veilig-testwachtwoord', is_staff=True)
+        perms = Permission.objects.filter(content_type__app_label='administratie', codename__in=['view_uren','add_uren','change_uren'])
+        self.a.user_permissions.add(*perms)
+        self.verklaring = Verklaring.objects.create(nummer='S1', start=self.today-timedelta(days=30), einde=self.today+timedelta(days=30))
+        self.project = Project.objects.create(naam='Eigen project', omschrijving='Technisch werk')
+        self.project.medewerkers.add(self.a)
+        self.pv = ProjectVerklaring.objects.create(project=self.project, verklaring=self.verklaring)
+        self.andere_project = Project.objects.create(naam='Ander project', omschrijving='Afgeschermd')
+        self.andere_pv = ProjectVerklaring.objects.create(project=self.andere_project, verklaring=self.verklaring)
+        self.ander = Uren.objects.create(medewerker=self.b, projectverklaring=self.andere_pv, datum=self.today, minuten=15, werkzaamheden='Andere medewerker')
+        self.client.force_login(self.a)
+
+    def data(self, **overrides):
+        result = {'datum':str(self.today), 'projectverklaring':self.pv.pk, 'uren':1, 'minuten':30,
+                  'werkzaamheden':'Technisch ontwerp getest', 'week':str(self.today)}
+        result.update(overrides)
+        return result
+
+    def test_invoer_en_historie(self):
+        from django.contrib.admin.models import LogEntry
+        from .models import Wijziging
+        r = self.client.post(reverse('uren-invoer'), self.data(medewerker=self.b.pk))
+        self.assertEqual(r.status_code,302)
+        entry = Uren.objects.get(werkzaamheden='Technisch ontwerp getest')
+        self.assertEqual((entry.medewerker, entry.minuten), (self.a,90))
+        log = Wijziging.objects.get(modelnaam='administratie.uren',object_id=str(entry.pk))
+        self.assertIsNone(log.voor)
+        self.assertEqual(log.na['minuten'],90)
+        self.assertTrue(LogEntry.objects.filter(user=self.a, object_id=str(entry.pk)).exists())
+        r = self.client.get(r.url)
+        self.assertContains(r, 'Technisch ontwerp getest')
+        self.assertContains(r, '1u 30m')
+        self.assertNotContains(r, 'Andere medewerker')
+
+    def test_bewerken_legitimiteit_en_oude_waarden(self):
+        from .models import Wijziging
+        entry=Uren.objects.create(medewerker=self.a,projectverklaring=self.pv,datum=self.today,minuten=60,werkzaamheden='Voor wijziging')
+        url=reverse('uren-invoer-wijzigen',args=[entry.pk])
+        self.assertContains(self.client.get(url),'Voor wijziging')
+        r=self.client.post(url,self.data(uren=2,minuten=5,werkzaamheden='Na wijziging'))
+        self.assertEqual(r.status_code,302)
+        entry.refresh_from_db()
+        self.assertEqual((entry.minuten,entry.werkzaamheden),(125,'Na wijziging'))
+        log=Wijziging.objects.get(modelnaam='administratie.uren',object_id=str(entry.pk))
+        self.assertEqual((log.voor['minuten'],log.na['minuten']),(60,125))
+
+    def test_andermans_uren_en_project_blijven_afgeschermd(self):
+        url=reverse('uren-invoer-wijzigen',args=[self.ander.pk])
+        self.assertEqual(self.client.get(url).status_code,404)
+        self.assertEqual(self.client.post(url,self.data()).status_code,404)
+        r=self.client.post(reverse('uren-invoer'),self.data(projectverklaring=self.andere_pv.pk))
+        self.assertEqual(r.status_code,200)
+        self.assertFalse(Uren.objects.filter(medewerker=self.a).exists())
+
+    def test_ongeldige_duur_en_toekomst_worden_geweigerd(self):
+        for fields in ({'uren':0,'minuten':0},{'uren':24,'minuten':1}, {'datum':str(self.today+timedelta(days=1))}):
+            r=self.client.post(reverse('uren-invoer'),self.data(**fields))
+            self.assertEqual(r.status_code,200)
+        self.assertFalse(Uren.objects.filter(medewerker=self.a).exists())
+
+    def test_invoer_vereist_rechten_en_csrf(self):
+        from django.test import Client
+        strict=Client(enforce_csrf_checks=True)
+        strict.force_login(self.a)
+        self.assertEqual(strict.post(reverse('uren-invoer'),self.data()).status_code,403)
+        self.a.user_permissions.remove(Permission.objects.get(content_type__app_label='administratie',codename='add_uren'))
+        self.a=User.objects.get(pk=self.a.pk)
+        self.client.force_login(self.a)
+        self.assertEqual(self.client.post(reverse('uren-invoer'),self.data()).status_code,403)
+
+    def test_weeknavigatie_en_leesbare_startlink(self):
+        monday=self.today-timedelta(days=self.today.weekday())
+        current=self.client.get(reverse('uren-invoer'))
+        self.assertContains(current, 'value="'+str(self.today)+'"')
+        r=self.client.get(reverse('uren-invoer'),{'week':str(monday-timedelta(days=7))})
+        self.assertContains(r,'Vorige week')
+        self.assertContains(r,'Volgende week')
+        self.assertNotContains(r,'Andere medewerker')
+        self.assertContains(self.client.get(reverse('admin:index')),'Uren invoeren en weekoverzicht bekijken')
