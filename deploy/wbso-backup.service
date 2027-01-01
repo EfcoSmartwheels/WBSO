@@ -9,6 +9,7 @@ User=wbso
 Group=wbso
 WorkingDirectory=/srv/wbso/app
 EnvironmentFile=/etc/wbso/wbso.env
+ExecStartPre=/srv/wbso/venv/bin/python /srv/wbso/app/manage.py wbso_controle_bestanden
 ExecStart=/srv/wbso/app/scripts/backup.sh
 NoNewPrivileges=true
 PrivateTmp=true

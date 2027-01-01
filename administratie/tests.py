@@ -185,6 +185,18 @@ class ProjectEnDocumentTest(TestCase):
         self.p.refresh_from_db()
         self.assertEqual(self.p.naam,'Eigen project')
 
+    def test_bestandscontrole_signaleert_gewijzigde_bestanden(self):
+        from django.core.files.base import ContentFile
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from io import StringIO
+        doc=Document.objects.create(project=self.p,auteur=self.a,datum=date.today(),titel='Controle',bestand=ContentFile(b'goed',name='controle.txt'))
+        out=StringIO()
+        call_command('wbso_controle_bestanden', stdout=out)
+        self.assertIn('geen afwijkingen',out.getvalue())
+        with open(doc.bestand.path,'wb') as stream: stream.write(b'gewijzigd')
+        with self.assertRaises(CommandError): call_command('wbso_controle_bestanden', stdout=StringIO())
+
 class BeveiligdeAanmeldingTest(TestCase):
     def setUp(self):
         from django.contrib import admin
