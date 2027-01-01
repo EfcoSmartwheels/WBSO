@@ -1,0 +1,10 @@
+[Unit]
+Description=Dagelijkse onafhankelijke WBSO-backup naar STACK
+
+[Timer]
+OnCalendar=*-*-* 03:10:00 Europe/Amsterdam
+Persistent=true
+Unit=wbso-offsite-backup.service
+
+[Install]
+WantedBy=timers.target

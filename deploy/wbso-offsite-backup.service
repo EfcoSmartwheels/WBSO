@@ -1,0 +1,20 @@
+[Unit]
+Description=Versleutelde WBSO-backup naar STACK met terugleescontrole
+After=network-online.target wbso-backup.service
+Wants=network-online.target
+Requires=wbso-backup.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /srv/wbso/app/scripts/offsite_backup.py
+TimeoutStartSec=45min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/backups/wbso-offsite

@@ -34,6 +34,7 @@ Open http://127.0.0.1:8000/admin/. Ontwikkeling gebruikt SQLite en slaat bestand
 ```sh
 python manage.py test
 python manage.py makemigrations --check --dry-run
+python scripts/test_offsite_backup.py
 ```
 
 ## Rollen
