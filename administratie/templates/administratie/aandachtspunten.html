@@ -1,0 +1,11 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}
+<h2>Je uren</h2>
+{% if laatste %}<p>Je meest recente urenregistratie heeft als werkdatum {{ laatste.datum }}. Sindsdien zijn {{ dagen }} weekdagen verstreken.</p>{% if dagen >= 10 %}<p><strong>Controleer of je urenadministratie actueel is.</strong></p>{% endif %}
+{% else %}<p>Je hebt nog geen uren geregistreerd. Controleer of dat klopt.</p>{% endif %}
+<p>Dit is een hulpmiddel: weekenden zijn uitgesloten, feestdagen en verlof niet. De datum van de laatste registratie bewijst niet dat alle uren zijn ingevoerd.</p>
+<h2>Voortgang van je actieve projecten</h2>
+<table><thead><tr><th>Project</th><th>Laatste voortgangsnotitie</th></tr></thead><tbody>
+{% for project in projecten %}<tr><td>{{ project.naam }}</td><td>{% if project.laatste %}{{ project.laatste.datum }} — {{ project.laatste.titel }}{% else %}Nog geen notitie{% endif %}</td></tr>{% empty %}<tr><td colspan="2">Geen actieve projecten toegewezen.</td></tr>{% endfor %}
+</tbody></table><p>Controleer per kwartaal of de voortgang volledig en onderbouwd is. Volgens RVO moet de projectadministratie binnen twee maanden na afloop van het kalenderkwartaal gereed zijn.</p>
+{% endblock %}

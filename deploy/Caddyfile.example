@@ -1,0 +1,18 @@
+# Alleen toevoegen na DNS, validatie van de totale Caddy-configuratie en backup.
+wbso.smartwheels.nl {
+    encode zstd gzip
+    request_body {
+        max_size 22MB
+    }
+    handle /static/* {
+        root * /srv/wbso/static
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8015 {
+            # Overschrijf clientinvoer; gunicorn moet uitsluitend lokaal luisteren.
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto https
+        }
+    }
+}

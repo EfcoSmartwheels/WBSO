@@ -1,0 +1,6 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}
+<p>Exporteer uren, voortgang, links, kosten en projectdocumenten voor <strong>{{ project }}</strong>. De export bevat persoonsgegevens en mogelijk vertrouwelijke documenten; bewaar deze zorgvuldig.</p>
+<form method="get">{{ form.as_p }}<button type="submit" name="download" value="1">Maak dossier (ZIP)</button></form>
+<p>De export bevat projectdocumenten met een documentdatum binnen de gekozen periode. Beschikkingen die aan een verklaring zijn gekoppeld, download je afzonderlijk.</p>
+{% endblock %}

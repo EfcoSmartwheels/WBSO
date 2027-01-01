@@ -24,6 +24,8 @@ class Project(models.Model):
     actief = models.BooleanField(default=True)
     medewerkers = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='wbso_projecten')
     verklaringen = models.ManyToManyField(Verklaring, through='ProjectVerklaring', related_name='projecten')
+    class Meta:
+        verbose_name_plural = 'projecten'
     def __str__(self): return self.naam
 
 class ProjectVerklaring(models.Model):
@@ -92,5 +94,84 @@ class Kosten(models.Model):
     onderbouwing = models.TextField(help_text='Berekening en verwijzing naar factuur en betaalbewijs.')
     class Meta: verbose_name_plural = 'kosten en uitgaven'
     def clean(self):
-        if self.projectverklaring_id and not self.projectverklaring.verklaring.werkelijke_kosten: raise ValidationError('Deze verklaring is niet ingesteld op werkelijke kosten.')
+        if self.projectverklaring_id:
+            verklaring = self.projectverklaring.verklaring
+            if not verklaring.werkelijke_kosten:
+                raise ValidationError('Deze verklaring is niet ingesteld op werkelijke kosten.')
+            if self.datum and not verklaring.start <= self.datum <= verklaring.einde:
+                raise ValidationError({'datum': 'De datum valt buiten de verklaring.'})
     def __str__(self): return self.omschrijving
+
+# Bestanden staan buiten de statische bestanden en worden alleen via de
+# geautoriseerde downloadweergave verstrekt.
+import hashlib
+import uuid
+from pathlib import Path
+from django.core.files.storage import FileSystemStorage
+from django.utils.deconstruct import deconstructible
+
+@deconstructible
+class PrivateStorage(FileSystemStorage):
+    def __init__(self):
+        super().__init__(base_url=None)
+    @property
+    def base_location(self):
+        return str(settings.PRIVATE_ROOT)
+    @property
+    def location(self):
+        return str(Path(self.base_location).absolute())
+    def url(self, name):
+        raise ValueError('Privébestanden hebben geen openbare URL.')
+
+def private_name(instance, filename):
+    return 'documenten/' + uuid.uuid4().hex
+
+def validate_document(file):
+    allowed = {'.pdf', '.docx', '.xlsx', '.csv', '.txt', '.png', '.jpg', '.jpeg'}
+    if Path(file.name).suffix.lower() not in allowed:
+        raise ValidationError('Toegestane bestandstypen: pdf, docx, xlsx, csv, txt, png en jpg.')
+    if file.size > 20 * 1024 * 1024:
+        raise ValidationError('Het bestand mag maximaal 20 MB groot zijn.')
+    if settings.PRODUCTION:
+        from .scan import scan_upload
+        scan_upload(file)
+
+class Document(models.Model):
+    titel = models.CharField(max_length=200)
+    project = models.ForeignKey(Project, on_delete=models.PROTECT, null=True, blank=True)
+    verklaring = models.ForeignKey(Verklaring, on_delete=models.PROTECT, null=True, blank=True)
+    datum = models.DateField()
+    auteur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    bestand = models.FileField(storage=PrivateStorage(), upload_to=private_name, validators=[validate_document], max_length=255)
+    bestandsnaam = models.CharField(max_length=255, editable=False)
+    sha256 = models.CharField(max_length=64, editable=False)
+    aangemaakt = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ['-datum', '-pk']
+        verbose_name = 'document'
+        verbose_name_plural = 'documenten'
+    def clean(self):
+        if bool(self.project_id) == bool(self.verklaring_id):
+            raise ValidationError('Koppel een document aan precies één project of één verklaring.')
+    def save(self, *args, **kwargs):
+        if not self.pk and self.bestand:
+            self.bestandsnaam = Path(self.bestand.name).name[:255]
+            digest = hashlib.sha256()
+            for chunk in self.bestand.chunks(): digest.update(chunk)
+            self.bestand.seek(0)
+            self.sha256 = digest.hexdigest()
+        super().save(*args, **kwargs)
+    def __str__(self): return self.titel
+
+class Wijziging(models.Model):
+    tijd = models.DateTimeField(auto_now_add=True)
+    gebruiker = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+    modelnaam = models.CharField(max_length=80)
+    object_id = models.CharField(max_length=80)
+    actie = models.CharField(max_length=30)
+    voor = models.JSONField(null=True, blank=True)
+    na = models.JSONField(null=True, blank=True)
+    class Meta:
+        verbose_name_plural = 'wijzigingshistorie'
+        ordering = ['-tijd', '-id']
+    def __str__(self): return f'{self.tijd}: {self.modelnaam} {self.object_id} ({self.actie})'

@@ -1,0 +1,10 @@
+[Unit]
+Description=Dagelijkse WBSO-backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00
+Persistent=true
+Unit=wbso-backup.service
+
+[Install]
+WantedBy=timers.target

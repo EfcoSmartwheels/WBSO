@@ -16,9 +16,12 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from administratie.views import urenrapport
+from administratie.views import urenrapport, document_download, aandachtspunten, projectdossier
 
 urlpatterns = [
+    path('admin/projectdossier/<int:pk>/', admin.site.admin_view(projectdossier), name='projectdossier'),
+    path('admin/document/<int:pk>/download/', admin.site.admin_view(document_download), name='document-download'),
+    path('admin/aandachtspunten/', admin.site.admin_view(aandachtspunten), name='aandachtspunten'),
     path('admin/urenrapport/', admin.site.admin_view(urenrapport), name='urenrapport'),
     path('admin/', admin.site.urls),
 ]

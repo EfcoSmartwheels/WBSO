@@ -1,29 +1,48 @@
-# WBSO-administratie — eerste ontwikkelversie
+# WBSO-administratie
 
-Deze eerste versie is bedoeld voor lokale ontwikkeling en beoordeling. Er zijn Django-beheerschermen voor verklaringen, projecten, uren, voortgang, bewijslinks en werkelijke kosten. Uren kunnen als CSV worden geëxporteerd. Het urenrapport telt minuten op per verklaring, project en medewerker, en kan op datumbereik worden gefilterd. De applicatie is nog niet productierijp: er is geen uitgebreid dashboard, geen volledige projectautorisatie, geen documentopslag, geen automatische waarschuwing voor de tienwerkdagentermijn, geen uitgewerkt bewaarbeleid of geteste back-up en geen HTTPS-inrichting. Controleer en vul de administratie zelf aan; de app garandeert geen WBSO-conformiteit.
+Een Django-app voor verklaringen, projecten, S&O-uren, projectvoortgang, bewijslinks, documenten en werkelijke kosten. Medewerkers melden zich aan met een eigen gebruikersnaam en wachtwoord; in productie is ook een authenticatorcode verplicht. De app ondersteunt de administratie, maar beoordeelt niet zelfstandig of werkzaamheden WBSO-kwalificeren of dat de administratie volledig is.
 
-## Lokaal starten
+**Status:** ontwikkeld en lokaal getest; nog niet op de productie-VPS ingericht of vrijgegeven. De productieomgeving, DNS/HTTPS, virusscanner, offsite-back-up en operationele acceptatie moeten afzonderlijk worden ingericht en getest. De lokale database op de mini is geen productiedatabase. Zie [productie en beheer](docs/productie-en-beheer.md).
 
-Vereist: Python 3 en toegang tot de package-index.
+## Functionaliteit
+
+- Verklaringen, projectdeelname en betrokken medewerkers, inclusief aangevraagd/toegekend/afgewezen.
+- Eigen uren per medewerker, project, verklaring en dag; datum moet binnen de verklaring vallen. Uren van anderen zijn alleen zichtbaar met het beheerrecht. Medewerkers kunnen alleen uren boeken op actieve toegewezen projecten.
+- Projectgebonden voortgang en links naar GitHub, Mantis en andere bronnen. Gebruikers kunnen bijdragen van hun toegewezen projecten bekijken en hun eigen bijdragen wijzigen.
+- Documenten van maximaal 20 MB: pdf, docx, xlsx, csv, txt, png en jpg. Bestanden staan buiten de webroot en downloaden alleen na rechtencontrole. Een verklaringdocument is voor administrateurs. Documentbestanden kunnen na opslaan niet via de app worden vervangen of verwijderd. Bij productie-uploads moet ClamAV bereikbaar zijn; als de controle faalt wordt de upload geweigerd.
+- Urenrapport met periodefilter, CSV-export, projectdossier (ZIP) voor administrateurs en aandachtspunten voor uren en projectvoortgang. Een dossier bevat projectdocumenten, niet de afzonderlijk aan een verklaring gekoppelde beschikkingen.
+- Beperkte rollen en wijzigingshistorie met oude en nieuwe waarden voor gegevens die via de app zijn ingevoerd. Verwijderen van WBSO-registraties is via de app uitgeschakeld. Technisch beheerders met database-/servertoegang kunnen gegevens alsnog wijzigen; de historie is geen fraudebestendig extern logboek.
+- Een indicator voor oudere uren berekent weekdagen, geen feestdagen, verlof of verwachte werkdagen. Geen melding betekent niet dat alle uren zijn ingevoerd. RVO vraagt onder meer een urenadministratie per medewerker/project/dag die ten minste iedere tien werkdagen wordt bijgewerkt, plus voortgangs- en waar nodig kostenadministratie. Zie [RVO](https://www.rvo.nl/subsidies-financiering/wbso/na-uw-aanvraag/so-administratie-bijhouden).
+
+## Lokaal ontwikkelen
+
+Vereist: Python 3.12 of nieuwer, Git en toegang tot de Python-package-index.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
-export WBSO_DEBUG=1
+export WBSO_ENV=development WBSO_DEBUG=1
 python manage.py migrate
+python manage.py wbso_rollen
 python manage.py createsuperuser
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Open http://127.0.0.1:8000/admin/. Maak gebruikers via Gebruikers en geef hen `is_staff` en alleen de benodigde rechten. Een medewerker met de rechten `view_uren`, `add_uren` en `change_uren` ziet en wijzigt alleen eigen uren en kan deze alleen aan toegewezen actieve projecten koppelen. Wijs medewerkers daarom bij het project toe. Medewerkers kunnen geen uren verwijderen; correcties worden in de beheergeschiedenis vastgelegd. De afzonderlijke permissie `beheer_alle_uren` geeft toegang tot uren van alle medewerkers. Projecten en verklaringen hebben nog geen autorisatie per project: geef deze rechten alleen aan vertrouwde gebruikers. Gebruik de ingebouwde Django-adminhistorie voor wijzigingen via de beheerschermen. Gebruikersbeheer is aan beheerders voorbehouden. Het recht om gebruikersrechten te wijzigen kan privilege-escalatie mogelijk maken en hoort alleen bij volledig vertrouwde beheerders.
-
-De sqlite-database wordt lokaal aangemaakt en staat in .gitignore. Kopieer deze alleen via een consistente SQLite-back-up en test herstel; bewaar geen bedrijfsgegevens in Git. De lokale ontwikkelinstellingen zijn niet geschikt om op het netwerk te publiceren. Zet de app niet open voor anderen voordat instellingen, aparte secret key, HTTPS, sessiebeveiliging, back-ups, toegangsbeleid en beheer zijn ingericht en getest. Het verbinden van GitHub en Mantis bestaat nu uit handmatige links; er worden geen gegevens uit die systemen opgehaald.
-
-## Tests
+Open http://127.0.0.1:8000/admin/. Ontwikkeling gebruikt SQLite en slaat bestanden op in `private_data/`; die staan in `.gitignore`. De testomgeving vereist geen OTP en scanner. Zet de ontwikkelserver niet op het netwerk open en gebruik er geen echte persoonsgegevens. Voor ontwikkeling kan de beheerder gebruikers via Django-beheer maken. Zet `staff status` aan, koppel een WBSO-groep en wijs de medewerker toe aan de betreffende projecten.
 
 ```sh
 python manage.py test
+python manage.py makemigrations --check --dry-run
 ```
 
-Bron eisen: https://www.rvo.nl/subsidies-financiering/wbso/na-uw-aanvraag/so-administratie-bijhouden
+## Rollen
+
+`wbso_rollen` maakt twee groepen en herstelt hun rechten: **WBSO medewerker** (eigen uren en bijdragen binnen toegewezen projecten) en **WBSO administrateur** (alle uren, projecten, verklaringen, kosten en controle-export). Een superuser beheert accounts en OTP-apparaten. Geef rechten op gebruikers, groepen of OTP-apparaten niet aan gewone medewerkers: daarmee kunnen rechten en aanmelding worden beïnvloed.
+
+## Bronnen en grenzen
+
+- [RVO: S&O-administratie bijhouden](https://www.rvo.nl/subsidies-financiering/wbso/na-uw-aanvraag/so-administratie-bijhouden)
+- [RVO: WBSO](https://www.rvo.nl/subsidies-financiering/wbso)
+- Links naar GitHub en Mantis zijn handmatig; er worden geen commits of issues automatisch gesynchroniseerd.
+- Ziekte/verlof en exacte actualiteit van uren worden niet automatisch gecontroleerd. De organisatie bewaakt onderbouwing, bewaartermijn, kwartaalafsluiting en realisatiemelding zelf.

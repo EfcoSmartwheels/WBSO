@@ -1,5 +1,5 @@
 {% extends 'admin/index.html' %}
 {% block content %}
-{% if perms.administratie.view_uren %}<div class="module"><h2>Rapportages</h2><p><a href="{% url 'urenrapport' %}">Urenrapport per verklaring, project en medewerker</a></p></div>{% endif %}
+{% if perms.administratie.view_uren %}<div class="module"><h2>Rapportages</h2><p><a href="{% url 'urenrapport' %}">Urenrapport per verklaring, project en medewerker</a></p><p><a href="{% url 'aandachtspunten' %}">Aandachtspunten voor uren en projectvoortgang</a></p></div>{% endif %}
 {{ block.super }}
 {% endblock %}

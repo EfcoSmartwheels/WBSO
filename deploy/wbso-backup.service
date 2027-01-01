@@ -1,0 +1,18 @@
+[Unit]
+Description=WBSO lokale database- en documentenbackup
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=wbso
+Group=wbso
+WorkingDirectory=/srv/wbso/app
+EnvironmentFile=/etc/wbso/wbso.env
+ExecStart=/srv/wbso/app/scripts/backup.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/wbso/backups
+UMask=0077
