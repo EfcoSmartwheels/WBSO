@@ -2,7 +2,7 @@
 
 ## Status en doelomgeving
 
-Doel: `https://wbso.smartwheels.nl` op de bestaande Leaseweb-VPS. Op 1 januari 2027 zijn DNS, Caddy-route, HTTPS, PostgreSQL-database en een eigen WBSO-service op loopback ingericht. ClamAV is geïnstalleerd en een schoon bestand en EICAR zijn onder het WBSO-serviceaccount getest. Er zijn nog geen medewerkersaccounts; retentie, planning en koppeling met het beheeroverzicht worden nog ingericht en getest. Controleer de actuele serverstatus opnieuw bij ingebruikname.
+Doel: `https://wbso.smartwheels.nl` op de bestaande Leaseweb-VPS. Op 1 januari 2027 zijn DNS, Caddy-route, HTTPS, PostgreSQL-database en een eigen WBSO-service op loopback ingericht. ClamAV is geïnstalleerd en een schoon bestand en EICAR zijn onder het WBSO-serviceaccount getest. De dagelijkse back-upplanning, retentie en statuskoppeling met het beheeroverzicht zijn ingericht. Het eerste beheeraccount is aangemaakt zonder bruikbaar wachtwoord; de beheerder moet zelf een wachtwoord en authenticator instellen. Er zijn nog geen medewerkersaccounts. Controleer de actuele serverstatus opnieuw bij ingebruikname.
 
 Het voorgestelde Caddy-blok is syntactisch gevalideerd met de Caddy-versie op de VPS. Een blok apart valideren bewijst niet dat het samen met de bestaande configuratie geldig is of dat certificaatuitgifte en routing werken. WBSO mag bestaande routes/services niet verstoren. `8015` was niet in de gecontroleerde luisterlijst; controleer dit opnieuw voordat je het gebruikt.
 
@@ -35,6 +35,16 @@ Een daadwerkelijke proef op een geïsoleerde lokale PostgreSQL 18-container is u
 
 Herstel alleen op een afgeschermde, aparte bestemming: controleer `sha256sum -c SHA256SUMS`, maak een lege database en herstel `database.dump` met `pg_restore --no-owner --no-acl`; pak `documenten.tar.gz` uit naar een nieuwe privémap. Controleer documentaantallen, inhoud/hashes, historie en login voordat je een herstelomgeving aansluit. Herstel nooit over actieve productie zonder een afzonderlijk herstelplan. Controleer ook de juistheid en bruikbaarheid van de encryptiesleutels en de externe kopie.
 
-De meegeleverde offsite-service gebruikt `/etc/vervoerplatform-backup/stack.json` en `recovery-cert.pem` en bevat ook de geheime WBSO-omgeving in het versleutelde archief. De root-only tijdelijke map `/srv/backups/wbso-offsite` moet vooraf bestaan met mode 0700. De private decryptiesleutel blijft buiten de VPS. De code voor 30 dagelijkse en 12 maandelijkse herstelpunten ruimt alleen herkende, complete WBSO-sets op na gecontroleerde upload en teruglezing. Onbekende en onvolledige sets worden niet verwijderd. De koppeling met het VPS-beheeroverzicht en automatische planning moeten op de VPS actief en aantoonbaar getest zijn voordat je daarop vertrouwt. Lokale back-ups worden niet automatisch verwijderd; bewaak de vrije schijfruimte en stel hiervoor een aparte procedure vast. Een upload en teruglezing vervangen geen ontsleuteling en herstelproef.
+De meegeleverde offsite-service gebruikt `/etc/vervoerplatform-backup/stack.json` en `recovery-cert.pem` en bevat ook de geheime WBSO-omgeving in het versleutelde archief. De root-only tijdelijke map `/srv/backups/wbso-offsite` moet vooraf bestaan met mode 0700. De private decryptiesleutel blijft buiten de VPS. De code voor 30 dagelijkse en 12 maandelijkse herstelpunten ruimt alleen herkende, complete WBSO-sets op na gecontroleerde upload en teruglezing. Onbekende en onvolledige sets worden niet verwijderd. De offsite-timer en de statusaanvulling in het VPS-beheeroverzicht zijn op 1 januari 2027 ingeschakeld. Een geïsoleerde storingstest controleerde dat scanner- en back-upstoringen als waarschuwing in het statusformaat terechtkomen; de echte scanner en back-up bleven daarvoor actief. Lokale back-ups worden niet automatisch verwijderd; bewaak de vrije schijfruimte en stel hiervoor een aparte procedure vast. Een upload en teruglezing vervangen geen ontsleuteling en herstelproef.
 
 Het voorbeeld `deploy/mobiportal-status-wbso.conf` voegt via `ExecStartPost` een losse statusaanvulling toe aan de bestaande root-collector, zonder diens bron of portaltemplate te overschrijven. De aanvulling toont app, scanner en back-up onder serverdiensten en plaatst WBSO-waarschuwingen bij de bestaande platformkaart. Dit is een overzicht en geen automatische e-mail- of pushmelding. De actuele installatie moet worden getest door gecontroleerd een storing te simuleren en de bestaande kaart te controleren.
+
+## Eerste beheerder aanmelden
+
+Het bestaande account `admin` is aangemaakt zonder bruikbaar wachtwoord. De beheerder initialiseert dit zelf in een beveiligde interactieve terminal op de beheer-Mac:
+
+```sh
+ssh -t -i ~/.ssh/leaseweb_vps3 pedro@100.103.96.85 'sudo -n /srv/wbso/app/scripts/initialiseer-beheerder.sh admin'
+```
+
+De beheerder kiest zelf het wachtwoord en koppelt daarna zijn eigen authenticator met de eenmalig getoonde sleutel en een actuele code. Deel deze sleutel, het wachtwoord of codes niet. Het script weigert een bestaand bevestigd OTP-apparaat te vervangen; als OTP-inrichting wordt afgebroken kan het opnieuw worden gestart om die stap te voltooien. Meld vervolgens via HTTPS aan en verifieer de rollen en daadwerkelijke gebruikersstroom.
